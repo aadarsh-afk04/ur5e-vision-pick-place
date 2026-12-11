@@ -3,14 +3,19 @@
 <package format="3">
   <name>ur5e_pick_orchestrator</name>
   <version>0.0.0</version>
-  <description>TODO: Package description</description>
-  <maintainer email="aadarsh@todo.todo">aadarsh</maintainer>
-  <license>TODO: License declaration</license>
+  <description>PyTrees behaviour-tree orchestrator for order-driven pick-and-place</description>
+  <maintainer email="dev@example.com">UR5e pick-place developer</maintainer>
+  <license>Apache-2.0</license>
 
   <depend>rclpy</depend>
   <depend>geometry_msgs</depend>
   <depend>py_trees_ros</depend>
 
+  <exec_depend>ur5e_pick_interfaces</exec_depend>
+  <exec_depend>ur5e_pick_motion</exec_depend>
+  <exec_depend>py_trees</exec_depend>
+  <exec_depend>control_msgs</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>
   <test_depend>ament_pep257</test_depend>

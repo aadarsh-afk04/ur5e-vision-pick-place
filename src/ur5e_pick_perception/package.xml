@@ -3,9 +3,9 @@
 <package format="3">
   <name>ur5e_pick_perception</name>
   <version>0.0.0</version>
-  <description>TODO: Package description</description>
-  <maintainer email="aadarsh@todo.todo">aadarsh</maintainer>
-  <license>TODO: License declaration</license>
+  <description>RGB-D perception: segmentation, trained classifier, 3D item localisation</description>
+  <maintainer email="dev@example.com">UR5e pick-place developer</maintainer>
+  <license>Apache-2.0</license>
 
   <depend>rclpy</depend>
   <depend>sensor_msgs</depend>

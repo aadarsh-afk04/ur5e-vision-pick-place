@@ -1,4 +1,9 @@
-"""Thin wrapper around MoveIt2's MoveGroup action (/move_action)."""
+"""Wrapper around MoveIt2's MoveGroup action (/move_action): goal builders + blocking helpers.
+
+Goals can target a specific planning pipeline/planner, e.g.
+  pipeline='pilz_industrial_motion_planner', planner='PTP' | 'LIN'   (deterministic)
+  pipeline='ompl', planner=''                                         (sampling-based, default)
+"""
 import rclpy
 from rclpy.node import Node
 from rclpy.action import ActionClient
@@ -14,18 +19,24 @@ UR_JOINTS = ['shoulder_pan_joint', 'shoulder_lift_joint', 'elbow_joint',
 
 class MoveItClient:
     def __init__(self, node: Node, group='ur_manipulator', ee_link='tool0',
-                 frame='world', vel=0.3, acc=0.3):
+                 frame='world', vel=0.3, acc=0.3, planning_time=10.0):
         self.node = node
         self.group, self.ee_link, self.frame = group, ee_link, frame
-        self.vel, self.acc = vel, acc
-        self._client = ActionClient(node, MoveGroup, 'move_action')
+        self.vel, self.acc, self.planning_time = vel, acc, planning_time
+        self.action_client = ActionClient(node, MoveGroup, 'move_action')
 
-    def _new_goal(self):
+    def wait_for_server(self, timeout=10.0):
+        return self.action_client.wait_for_server(timeout_sec=timeout)
+
+    # ---------- goal builders ----------
+    def _new_goal(self, pipeline='', planner=''):
         goal = MoveGroup.Goal()
         r = goal.request
         r.group_name = self.group
+        r.pipeline_id = pipeline
+        r.planner_id = planner
         r.num_planning_attempts = 10
-        r.allowed_planning_time = 5.0
+        r.allowed_planning_time = self.planning_time
         r.max_velocity_scaling_factor = self.vel
         r.max_acceleration_scaling_factor = self.acc
         r.start_state.is_diff = True
@@ -36,8 +47,8 @@ class MoveItClient:
         goal.planning_options.planning_scene_diff.robot_state.is_diff = True
         return goal
 
-    def move_to_joints(self, positions, label='joint goal', tol=0.01):
-        goal = self._new_goal()
+    def joint_goal(self, positions, tol=0.01, pipeline='', planner=''):
+        goal = self._new_goal(pipeline, planner)
         c = Constraints()
         for name, pos in zip(UR_JOINTS, positions):
             jc = JointConstraint()
@@ -46,10 +57,10 @@ class MoveItClient:
             jc.weight = 1.0
             c.joint_constraints.append(jc)
         goal.request.goal_constraints = [c]
-        return self._execute(goal, label)
+        return goal
 
-    def move_to_pose(self, xyz, quat, label='pose goal', pos_tol=0.005, ori_tol=0.05):
-        goal = self._new_goal()
+    def pose_goal(self, xyz, quat, pos_tol=0.005, ori_tol=0.05, pipeline='', planner=''):
+        goal = self._new_goal(pipeline, planner)
         target = Pose()
         target.position.x, target.position.y, target.position.z = map(float, xyz)
         (target.orientation.x, target.orientation.y,
@@ -71,15 +82,22 @@ class MoveItClient:
 
         goal.request.goal_constraints = [Constraints(position_constraints=[pc],
                                                      orientation_constraints=[oc])]
-        return self._execute(goal, label)
+        return goal
+
+    # ---------- blocking helpers (scripts / demos) ----------
+    def move_to_joints(self, positions, label='joint goal', tol=0.01):
+        return self._execute(self.joint_goal(positions, tol), label)
+
+    def move_to_pose(self, xyz, quat, label='pose goal', pos_tol=0.005, ori_tol=0.05):
+        return self._execute(self.pose_goal(xyz, quat, pos_tol, ori_tol), label)
 
     def _execute(self, goal, label):
         log = self.node.get_logger()
-        if not self._client.wait_for_server(timeout_sec=10.0):
+        if not self.wait_for_server():
             log.error('MoveIt /move_action server not available')
             return False
         log.info(f'Planning + executing: {label}')
-        send_future = self._client.send_goal_async(goal)
+        send_future = self.action_client.send_goal_async(goal)
         rclpy.spin_until_future_complete(self.node, send_future)
         handle = send_future.result()
         if handle is None or not handle.accepted:
@@ -88,9 +106,8 @@ class MoveItClient:
         result_future = handle.get_result_async()
         rclpy.spin_until_future_complete(self.node, result_future)
         code = result_future.result().result.error_code.val
-        ok = code == MoveItErrorCodes.SUCCESS
-        if ok:
+        if code == MoveItErrorCodes.SUCCESS:
             log.info(f'{label}: SUCCESS')
-        else:
-            log.error(f'{label}: FAILED (code {code})')
-        return ok
+            return True
+        log.error(f'{label}: FAILED (code {code})')
+        return False

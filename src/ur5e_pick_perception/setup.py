@@ -14,8 +14,8 @@ setup(
     ],
     install_requires=['setuptools'],
     zip_safe=True,
-    maintainer='Koyaneni Aadarsh',
-    maintainer_email='aadarsh@example.com',
+    maintainer='UR5e pick-place developer',
+    maintainer_email='dev@example.com',
     description='RGB-D perception: segmentation + trained classifier + 3D localisation of shelf items',
     license='Apache-2.0',
     entry_points={

@@ -12,8 +12,8 @@ setup(
     ],
     install_requires=['setuptools'],
     zip_safe=True,
-    maintainer='Koyaneni Aadarsh',
-    maintainer_email='aadarsh@example.com',
+    maintainer='UR5e pick-place developer',
+    maintainer_email='dev@example.com',
     description='MoveIt2 client and planning-scene setup for UR5e shelf picking',
     license='Apache-2.0',
     entry_points={

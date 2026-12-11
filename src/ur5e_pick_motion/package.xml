@@ -3,9 +3,9 @@
 <package format="3">
   <name>ur5e_pick_motion</name>
   <version>0.0.0</version>
-  <description>TODO: Package description</description>
-  <maintainer email="aadarsh1804k@gmail.com">aadarsh</maintainer>
-  <license>TODO: License declaration</license>
+  <description>MoveIt2 client, planning scene setup and motion demos</description>
+  <maintainer email="dev@example.com">UR5e pick-place developer</maintainer>
+  <license>Apache-2.0</license>
 
   <depend>rclpy</depend>
   <depend>moveit_msgs</depend>
