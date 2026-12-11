@@ -91,3 +91,9 @@ In the first end-to-end runs the full sequence completed for some items, but oth
 1. **Gripper (M3b):** add a parallel-jaw gripper to `ur5e_cell.urdf.xacro`, actuate it from ROS 2 (`GripperCommand` / joint trajectory controller), use a Gazebo detachable joint for stable grasps if needed, and add the gripper to the MoveIt model. Then set `tcp_offset` to its length.
 2. Finish reliability validation with 5-item orders.
 3. Demo video, and a final report with complete results.
+
+---
+
+## 7. Demo videos
+- `docs/media/phase1_demo.webm`: Phase 1, autonomous goal-reaching in front of every item.
+- `docs/media/phase2_demo.webm`: Phase 2, camera-based localisation and camera-driven pre-grasp motion.
