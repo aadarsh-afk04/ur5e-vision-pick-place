@@ -235,3 +235,8 @@ ros2 run ur5e_pick_motion goto_pose -0.10 0.42 0.42 table ready_table
 |---|---|
 | [`docs/media/phase1_demo.webm`](docs/media/phase1_demo.webm) | Phase 1: UR5e autonomously plans and moves to a pre-grasp pose in front of each of the 5 shelf items (MoveIt 2, shelf as collision obstacle) |
 | [`docs/media/phase2_demo.webm`](docs/media/phase2_demo.webm) | Phase 2: the RGB-D camera locates each item (trained classifier + depth + TF) and the arm moves to camera-derived pre-grasp poses |
+
+---
+
+## Repository
+Source and full commit history: https://github.com/aadarsh-afk04/ur5e-vision-pick-place
