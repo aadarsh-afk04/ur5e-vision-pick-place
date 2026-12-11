@@ -12,6 +12,7 @@
   <depend>shape_msgs</depend>
   <depend>geometry_msgs</depend>
 
+  <exec_depend>ur5e_pick_interfaces</exec_depend>
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>
   <test_depend>ament_pep257</test_depend>

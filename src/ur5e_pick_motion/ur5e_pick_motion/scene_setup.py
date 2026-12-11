@@ -30,6 +30,7 @@ def shelf_collision_objects():
         _box('shelf_left', (0.3, 0.02, 0.72), (SHELF_X, 0.41, 0.36)),
         _box('shelf_right', (0.3, 0.02, 0.72), (SHELF_X, -0.41, 0.36)),
         _box('shelf_back', (0.02, 0.84, 0.72), (SHELF_X + 0.16, 0.0, 0.36)),
+        _box('camera', (0.12, 0.16, 0.10), (0.0, -0.40, 0.80)),
     ]
     return objs
 

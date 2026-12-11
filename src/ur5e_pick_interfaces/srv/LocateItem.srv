@@ -1,0 +1,6 @@
+string item_name
+---
+bool success
+string message
+float32 confidence
+geometry_msgs/PoseStamped pose   # 6D grasp pose of the item centre, frame "world"

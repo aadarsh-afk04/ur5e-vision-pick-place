@@ -1,3 +1,4 @@
 build/
 install/
 log/
+src/ur5e_pick_perception/dataset/images/

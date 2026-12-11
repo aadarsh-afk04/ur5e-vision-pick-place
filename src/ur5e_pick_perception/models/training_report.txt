@@ -1,0 +1,30 @@
+Classes: ['blue_box', 'green_can', 'orange_box', 'red_box', 'yellow_can']
+
+              precision    recall  f1-score   support
+
+    blue_box      1.000     1.000     1.000        15
+   green_can      1.000     1.000     1.000        15
+  orange_box      1.000     1.000     1.000        15
+     red_box      1.000     1.000     1.000        15
+  yellow_can      1.000     1.000     1.000        15
+
+    accuracy                          1.000        75
+   macro avg      1.000     1.000     1.000        75
+weighted avg      1.000     1.000     1.000        75
+
+Confusion matrix (rows=true, cols=pred):
+[[15  0  0  0  0]
+ [ 0 15  0  0  0]
+ [ 0  0 15  0  0]
+ [ 0  0  0 15  0]
+ [ 0  0  0  0 15]]
+
+Feature importances:
+  hue_sin    0.298
+  hue_cos    0.261
+  sat_mean   0.235
+  val_mean   0.093
+  aspect     0.060
+  sat_std    0.022
+  val_std    0.017
+  extent     0.014

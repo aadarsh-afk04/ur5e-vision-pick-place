@@ -1,9 +1,13 @@
-"""Bring up UR5e + retail shelf world in Gazebo, with MoveIt2 and RViz."""
+"""Bring up UR5e + retail shelf + fixed RGB-D camera in Gazebo, with MoveIt2 and RViz."""
 from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription, DeclareLaunchArgument
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
+from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
+
+# Camera pose in the world frame: x y z roll pitch yaw (MUST match retail_shelf.sdf)
+CAMERA_POSE = ['0.0', '-0.40', '0.80', '0.0', '0.543', '0.612']
 
 
 def generate_launch_description():
@@ -36,8 +40,38 @@ def generate_launch_description():
         }.items(),
     )
 
+    # 3) Camera topics Gazebo -> ROS
+    camera_bridge = Node(
+        package='ros_gz_bridge',
+        executable='parameter_bridge',
+        name='camera_bridge',
+        arguments=[
+            '/rgbd_camera/image@sensor_msgs/msg/Image[gz.msgs.Image',
+            '/rgbd_camera/depth_image@sensor_msgs/msg/Image[gz.msgs.Image',
+            '/rgbd_camera/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
+        ],
+        parameters=[{'use_sim_time': True}],
+        output='screen',
+    )
+
+    # 4) Robot-camera transforms: world -> camera_link -> camera_optical_frame
+    x, y, z, roll, pitch, yaw = CAMERA_POSE
+    world_to_camera = Node(
+        package='tf2_ros', executable='static_transform_publisher', name='world_to_camera_link',
+        arguments=['--x', x, '--y', y, '--z', z, '--roll', roll, '--pitch', pitch, '--yaw', yaw,
+                   '--frame-id', 'world', '--child-frame-id', 'camera_link'],
+    )
+    camera_to_optical = Node(
+        package='tf2_ros', executable='static_transform_publisher', name='camera_link_to_optical',
+        arguments=['--roll', '-1.5707963', '--pitch', '0', '--yaw', '-1.5707963',
+                   '--frame-id', 'camera_link', '--child-frame-id', 'camera_optical_frame'],
+    )
+
     return LaunchDescription([
         DeclareLaunchArgument('gazebo_gui', default_value='true'),
         sim,
         moveit,
+        camera_bridge,
+        world_to_camera,
+        camera_to_optical,
     ])

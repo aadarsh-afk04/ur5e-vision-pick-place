@@ -20,6 +20,7 @@ setup(
         'console_scripts': [
             'scene_setup = ur5e_pick_motion.scene_setup:main',
             'phase1_demo = ur5e_pick_motion.phase1_demo:main',
+            'phase2_demo = ur5e_pick_motion.phase2_demo:main',
         ],
     },
 )

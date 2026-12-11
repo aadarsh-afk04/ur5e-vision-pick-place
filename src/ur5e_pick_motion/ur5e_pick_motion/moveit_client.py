@@ -89,5 +89,8 @@ class MoveItClient:
         rclpy.spin_until_future_complete(self.node, result_future)
         code = result_future.result().result.error_code.val
         ok = code == MoveItErrorCodes.SUCCESS
-        (log.info if ok else log.error)(f'{label}: {"SUCCESS" if ok else f"FAILED (code {code})"}')
+        if ok:
+            log.info(f'{label}: SUCCESS')
+        else:
+            log.error(f'{label}: FAILED (code {code})')
         return ok
