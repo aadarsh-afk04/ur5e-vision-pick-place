@@ -1,4 +1,4 @@
-"""Pick-and-place orchestrator: /order -> PyTrees behaviour tree -> perception + MoveIt (+ gripper)."""
+"""Pick-and-place orchestrator: /order -> PyTrees behaviour tree -> perception + MoveIt + RG6 gripper."""
 import py_trees
 import rclpy
 from control_msgs.action import GripperCommand
@@ -10,8 +10,8 @@ from ur5e_pick_interfaces.msg import Order
 from ur5e_pick_interfaces.srv import LocateItem
 from ur5e_pick_motion.moveit_client import MoveItClient
 from ur5e_pick_motion.scene_setup import apply_scene
-from ur5e_pick_orchestrator.behaviours import (LIN_FIRST, GripperBT, LocateItemBT, MoveArm, OrderContext,
-                                               PopNextItem, ReportResult)
+from ur5e_pick_orchestrator.behaviours import (LIN_FIRST, GraspLink, GripperBT, LocateItemBT,
+                                               MoveArm, OrderContext, PopNextItem, ReportResult)
 
 HOME = [0.0, -1.5707, 0.0, -1.5707, 0.0, 0.0]
 FACE_SHELF = (0.0, 0.7071068, 0.0, 0.7071068)    # tool0 z -> +x (into shelf), tool0 x -> down
@@ -27,21 +27,25 @@ PLACE_XS = [-0.25, -0.15, -0.05, 0.05]           # slots along the table
 class Orchestrator(Node):
     def __init__(self):
         super().__init__('pick_orchestrator')
-        self.tcp = self.declare_parameter('tcp_offset', 0.15).value          # tool0 -> grasp point (m)
-        self.pre = self.declare_parameter('pregrasp_distance', 0.06).value
-        use_gripper = self.declare_parameter('use_gripper', False).value
-        gripper_action = self.declare_parameter('gripper_action', '/gripper_controller/gripper_cmd').value
-        self.grip_open = self.declare_parameter('gripper_open', 0.0).value
-        self.grip_closed = self.declare_parameter('gripper_closed', 0.8).value
-        rs = list(self.declare_parameter('ready_shelf', [0.0]).value)
-        rt = list(self.declare_parameter('ready_table', [0.0]).value)
+        p = self.declare_parameter
+        self.tcp = p('tcp_offset', 0.26).value              # tool0 -> grasp point (m)
+        self.pre = p('pregrasp_distance', 0.06).value
+        self.retreat = p('retreat_distance', 0.16).value
+        self.grasp_dz = p('grasp_z_offset', 0.005).value
+        self.place_clear = p('place_clearance', 0.015).value
+        self.use_gripper = p('use_gripper', True).value
+        gripper_action = p('gripper_action', '/gripper_controller/gripper_cmd').value
+        self.grip_open = p('gripper_open', -0.5).value
+        self.grip_closed = p('gripper_closed', 0.25).value
+        rs = list(p('ready_shelf', [0.0]).value)
+        rt = list(p('ready_table', [0.0]).value)
         self.ready_shelf = rs if len(rs) == 6 else None
         self.ready_table = rt if len(rt) == 6 else None
 
         self.ctx = OrderContext()
         self.arm = MoveItClient(self)
         self.locate_cli = self.create_client(LocateItem, 'locate_item')
-        self.gripper_cli = ActionClient(self, GripperCommand, gripper_action) if use_gripper else None
+        self.gripper_cli = ActionClient(self, GripperCommand, gripper_action) if self.use_gripper else None
         self.status_pub = self.create_publisher(String, '/order_status', 10)
         self.create_subscription(Order, '/order', self.on_order, 10)
 
@@ -49,8 +53,9 @@ class Orchestrator(Node):
         self.tree.setup(timeout=15.0)
         self._last_snapshot = ''
         self.create_timer(0.1, self.tick)
-        self.get_logger().info(f'Orchestrator ready (gripper: {"ON" if use_gripper else "OFF"}, '
-                               f'tcp_offset {self.tcp} m). Waiting for /order ...')
+        self.get_logger().info(
+            f'Orchestrator ready (gripper: {"ON" if self.use_gripper else "OFF"}, tcp_offset {self.tcp} m, '
+            f'ready waypoints: {"yes" if self.ready_shelf and self.ready_table else "no"}). Waiting for /order ...')
 
     # ---------------- order input ----------------
     def on_order(self, msg):
@@ -63,7 +68,8 @@ class Orchestrator(Node):
     def _item(self):
         if self.ctx.item_pose is None:
             raise RuntimeError('no perceived pose for current item')
-        return self.ctx.item_pose
+        x, y, z = self.ctx.item_pose
+        return x, y, z + self.grasp_dz
 
     def g_home(self, **kw):
         return self.arm.joint_goal(HOME, **kw)
@@ -84,12 +90,12 @@ class Orchestrator(Node):
 
     def g_retreat(self, **kw):
         x, y, z = self._item()
-        return self.arm.pose_goal((x - self.tcp - self.pre, y, z + 0.03), FACE_SHELF, **kw)
+        return self.arm.pose_goal((x - self.tcp - self.retreat, y, z + 0.02), FACE_SHELF, **kw)
 
     def _place_xyz(self):
         px = PLACE_XS[self.ctx.placed % len(PLACE_XS)]
         half = HALF_HEIGHT.get(self.ctx.current, 0.04)
-        return px, PLACE_ITEM_Y - self.tcp, PLACE_TABLE_TOP + half + 0.01
+        return px, PLACE_ITEM_Y - self.tcp, PLACE_TABLE_TOP + half + self.place_clear + self.grasp_dz
 
     def g_preplace(self, **kw):
         x, y, z = self._place_xyz()
@@ -100,35 +106,35 @@ class Orchestrator(Node):
 
     # ---------------- tree ----------------
     def build_tree(self):
-        n, a, c, pub = self, self.arm, self.ctx, self.status_pub
+        n, a, c, pub, g = self, self.arm, self.ctx, self.status_pub, self.gripper_cli
         pick_and_place = py_trees.composites.Sequence('PickAndPlace', memory=True, children=[
-            MoveArm('MoveHome', n, a, self.g_home),
+            MoveArm('MoveToObserve', n, a, self.g_ready_table if self.ready_table else self.g_home),
             LocateItemBT(c, n, self.locate_cli),
             MoveArm('ReadyShelf', n, a, self.g_ready_shelf),
             MoveArm('PreGrasp', n, a, self.g_pregrasp),
-            GripperBT('OpenGripper', n, self.gripper_cli, self.grip_open),
+            GripperBT('OpenGripper', n, g, self.grip_open),
             MoveArm('Approach', n, a, self.g_approach, LIN_FIRST),
-            GripperBT('CloseGripper', n, self.gripper_cli, self.grip_closed),
+            GripperBT('CloseGripper', n, g, self.grip_closed),
+            GraspLink('AttachItem', c, n, 'attach', self.use_gripper),
             MoveArm('Retreat', n, a, self.g_retreat, LIN_FIRST),
             MoveArm('ReadyTable', n, a, self.g_ready_table),
             MoveArm('PrePlace', n, a, self.g_preplace),
             MoveArm('Place', n, a, self.g_place, LIN_FIRST),
-            GripperBT('Release', n, self.gripper_cli, self.grip_open),
+            GraspLink('DetachItem', c, n, 'detach', self.use_gripper),
+            GripperBT('Release', n, g, self.grip_open),
             MoveArm('PostPlace', n, a, self.g_preplace, LIN_FIRST),
             ReportResult('ItemDone', c, n, pub, success=True),
         ])
+        item_failed = py_trees.composites.Sequence('ItemFailed', memory=True, children=[
+            GraspLink('DropIfHeld', c, n, 'detach', self.use_gripper),
+            ReportResult('ReportFailure', c, n, pub, success=False),
+        ])
         handle_item = py_trees.composites.Selector('HandleItem', memory=True, children=[
-            pick_and_place,
-            ReportResult('ItemFailed', c, n, pub, success=False),
-        ])
+            pick_and_place, item_failed])
         process_order = py_trees.composites.Sequence('ProcessOrder', memory=True, children=[
-            PopNextItem(c, n, pub),
-            handle_item,
-        ])
+            PopNextItem(c, n, pub), handle_item])
         return py_trees.composites.Selector('Orchestrator', memory=False, children=[
-            process_order,
-            py_trees.behaviours.Running('Idle'),
-        ])
+            process_order, py_trees.behaviours.Running('Idle')])
 
     def tick(self):
         self.tree.tick()
@@ -148,6 +154,8 @@ def main():
         node.get_logger().error('MoveIt not available')
     if not node.locate_cli.wait_for_service(timeout_sec=15.0):
         node.get_logger().warn('/locate_item not available yet - is item_locator running?')
+    if node.gripper_cli is not None and not node.gripper_cli.wait_for_server(timeout_sec=10.0):
+        node.get_logger().warn('Gripper action not available - is gripper_controller active?')
     try:
         rclpy.spin(node)
     except KeyboardInterrupt:

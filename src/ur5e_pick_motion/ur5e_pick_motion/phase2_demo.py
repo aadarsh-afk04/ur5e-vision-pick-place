@@ -10,7 +10,7 @@ from ur5e_pick_motion.moveit_client import MoveItClient
 from ur5e_pick_motion.phase1_demo import FACE_SHELF, HOME, ITEMS
 from ur5e_pick_motion.scene_setup import apply_scene
 
-PREGRASP_BACKOFF = 0.21   # stop 21 cm in front of the item centre (tool0, no gripper yet)
+PREGRASP_BACKOFF = 0.32   # tool0 stops 0.26 m (RG6 TCP) + 0.06 m in front of the item centre
 
 
 def main():

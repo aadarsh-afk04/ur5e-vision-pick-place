@@ -1,5 +1,6 @@
 """Non-blocking PyTrees behaviours for the pick-and-place orchestrator."""
 import collections
+import subprocess
 
 import py_trees
 from py_trees.common import Status
@@ -9,6 +10,9 @@ from std_msgs.msg import String
 
 from ur5e_pick_interfaces.srv import LocateItem
 
+PTP_FIRST = [('pilz_industrial_motion_planner', 'PTP'), ('ompl', ''), ('ompl', '')]
+LIN_FIRST = [('pilz_industrial_motion_planner', 'LIN'), ('ompl', ''), ('ompl', '')]
+
 
 class OrderContext:
     """Shared state between behaviours (queue, current item, perceived pose, stats)."""
@@ -17,12 +21,20 @@ class OrderContext:
         self.queue = collections.deque()
         self.current = None
         self.item_pose = None
+        self.attached = None
         self.placed = 0
         self.done, self.failed = [], []
 
 
 def publish_status(pub, text):
     pub.publish(String(data=text))
+
+
+def gz_grasp(item, action):
+    """Request a Gazebo DetachableJoint 'attach' / 'detach' for an item (non-blocking)."""
+    return subprocess.Popen(['gz', 'topic', '-t', f'/grasp/{item}/{action}',
+                             '-m', 'gz.msgs.Empty', '-p', 'unused: true'],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 class PopNextItem(py_trees.behaviour.Behaviour):
@@ -65,19 +77,16 @@ class LocateItemBT(py_trees.behaviour.Behaviour):
         return Status.SUCCESS
 
 
-PTP_FIRST = [('pilz_industrial_motion_planner', 'PTP'), ('ompl', ''), ('ompl', '')]
-LIN_FIRST = [('pilz_industrial_motion_planner', 'LIN'), ('ompl', ''), ('ompl', '')]
-
-
 class MoveArm(py_trees.behaviour.Behaviour):
-    """Sends a MoveIt goal; on failure retries with the next (pipeline, planner) strategy."""
+    """Sends a MoveIt goal; on failure retries with the next (pipeline, planner) strategy.
+    If goal_fn returns None the step is not configured and is skipped (SUCCESS)."""
 
     def __init__(self, name, node, arm, goal_fn, strategies=None):
         super().__init__(name)
         self.node, self.arm, self.goal_fn = node, arm, goal_fn
         self.strategies = strategies or PTP_FIRST
         self.send_future = self.result_future = None
-        self.invalid = False
+        self.invalid = self.skip = False
         self.attempt = 0
 
     def initialise(self):
@@ -115,7 +124,7 @@ class MoveArm(py_trees.behaviour.Behaviour):
     def update(self):
         if self.invalid:
             return Status.FAILURE
-        if getattr(self, 'skip', False):
+        if self.skip:
             return Status.SUCCESS
         if self.result_future is None:
             if not self.send_future.done():
@@ -134,7 +143,7 @@ class MoveArm(py_trees.behaviour.Behaviour):
 
 
 class GripperBT(py_trees.behaviour.Behaviour):
-    """GripperCommand action. If no gripper is configured, succeeds immediately (pre-gripper mode)."""
+    """GripperCommand action (gripper_controller). If no gripper is configured, succeeds immediately."""
 
     def __init__(self, name, node, client, position, max_effort=50.0):
         super().__init__(name)
@@ -150,6 +159,7 @@ class GripperBT(py_trees.behaviour.Behaviour):
         goal = GripperCommand.Goal()
         goal.command.position = float(self.position)
         goal.command.max_effort = float(self.max_effort)
+        self.node.get_logger().info(f'{self.name}: gripper -> {self.position:.2f} rad')
         self.send_future = self.client.send_goal_async(goal)
 
     def update(self):
@@ -167,6 +177,33 @@ class GripperBT(py_trees.behaviour.Behaviour):
         if not self.result_future.done():
             return Status.RUNNING
         return Status.SUCCESS   # reached or stalled on the object - both fine
+
+
+class GraspLink(py_trees.behaviour.Behaviour):
+    """Attach / detach the current item to the wrist in Gazebo (DetachableJoint) for a stable grasp."""
+
+    def __init__(self, name, ctx, node, action, enabled):
+        super().__init__(name)
+        self.ctx, self.node, self.action, self.enabled = ctx, node, action, enabled
+        self.proc = None
+
+    def initialise(self):
+        self.proc = None
+        item = self.ctx.current
+        if not self.enabled or item is None:
+            return
+        if self.action == 'detach' and self.ctx.attached is None:
+            return
+        self.node.get_logger().info(f'{self.name}: {self.action} {item}')
+        self.proc = gz_grasp(item, self.action)
+
+    def update(self):
+        if self.proc is None:
+            return Status.SUCCESS
+        if self.proc.poll() is None:
+            return Status.RUNNING
+        self.ctx.attached = self.ctx.current if self.action == 'attach' else None
+        return Status.SUCCESS
 
 
 class ReportResult(py_trees.behaviour.Behaviour):

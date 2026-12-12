@@ -6,16 +6,16 @@ from ur5e_pick_motion.scene_setup import apply_scene
 
 HOME = [0.0, -1.5707, 0.0, -1.5707, 0.0, 0.0]          # arm straight up
 FACE_SHELF = (0.0, 0.7071068, 0.0, 0.7071068)          # tool0 z-axis -> world +x
-PREGRASP_X = 0.36                                      # 9 cm in front of shelf edge
+PREGRASP_X = 0.35                                      # tool0 x: 0.67 - 0.26 (RG6 TCP) - 0.06
 
 # Item positions in the world frame (ground truth from retail_shelf.sdf).
 # In Phase 2 these come from the camera instead.
 ITEMS = {
-    'red_box':    (0.57, -0.20, 0.635),
-    'green_can':  (0.57,  0.15, 0.650),
-    'blue_box':   (0.57, -0.15, 0.385),
-    'yellow_can': (0.57,  0.20, 0.400),
-    'orange_box': (0.57,  0.00, 0.135),
+    'red_box':    (0.67, -0.20, 0.635),
+    'green_can':  (0.67,  0.15, 0.650),
+    'blue_box':   (0.67, -0.15, 0.385),
+    'yellow_can': (0.67,  0.20, 0.400),
+    'orange_box': (0.67,  0.00, 0.135),
 }
 
 

@@ -44,7 +44,7 @@
     <!-- Retail shelf: 0.3 m deep, 0.8 m wide, boards at z = 0.10 / 0.35 / 0.60 -->
     <model name="retail_shelf">
       <static>true</static>
-      <pose>0.6 0 0 0 0 0</pose>
+      <pose>0.7 0 0 0 0 0</pose>
       <link name="shelf_link">
         <!-- boards -->
         <collision name="board1_c"><pose>0 0 0.10 0 0 0</pose><geometry><box><size>0.3 0.8 0.02</size></box></geometry></collision>
@@ -72,7 +72,7 @@
 
     <!-- Items (5 cm boxes, 6x8 cm cans, 100 g each) -->
     <model name="red_box">
-      <pose>0.57 -0.2 0.635 0 0 0</pose>
+      <pose>0.67 -0.2 0.635 0 0 0</pose>
       <link name="link">
         <inertial><mass>0.1</mass><inertia><ixx>4.17e-5</ixx><iyy>4.17e-5</iyy><izz>4.17e-5</izz></inertia></inertial>
         <collision name="c"><geometry><box><size>0.05 0.05 0.05</size></box></geometry></collision>
@@ -82,7 +82,7 @@
     </model>
 
     <model name="green_can">
-      <pose>0.57 0.15 0.65 0 0 0</pose>
+      <pose>0.67 0.15 0.65 0 0 0</pose>
       <link name="link">
         <inertial><mass>0.1</mass><inertia><ixx>7.6e-5</ixx><iyy>7.6e-5</iyy><izz>4.5e-5</izz></inertia></inertial>
         <collision name="c"><geometry><cylinder><radius>0.03</radius><length>0.08</length></cylinder></geometry></collision>
@@ -92,7 +92,7 @@
     </model>
 
     <model name="blue_box">
-      <pose>0.57 -0.15 0.385 0 0 0</pose>
+      <pose>0.67 -0.15 0.385 0 0 0</pose>
       <link name="link">
         <inertial><mass>0.1</mass><inertia><ixx>4.17e-5</ixx><iyy>4.17e-5</iyy><izz>4.17e-5</izz></inertia></inertial>
         <collision name="c"><geometry><box><size>0.05 0.05 0.05</size></box></geometry></collision>
@@ -102,7 +102,7 @@
     </model>
 
     <model name="yellow_can">
-      <pose>0.57 0.2 0.40 0 0 0</pose>
+      <pose>0.67 0.2 0.40 0 0 0</pose>
       <link name="link">
         <inertial><mass>0.1</mass><inertia><ixx>7.6e-5</ixx><iyy>7.6e-5</iyy><izz>4.5e-5</izz></inertia></inertial>
         <collision name="c"><geometry><cylinder><radius>0.03</radius><length>0.08</length></cylinder></geometry></collision>
@@ -112,7 +112,7 @@
     </model>
 
     <model name="orange_box">
-      <pose>0.57 0.0 0.135 0 0 0</pose>
+      <pose>0.67 0.0 0.135 0 0 0</pose>
       <link name="link">
         <inertial><mass>0.1</mass><inertia><ixx>4.17e-5</ixx><iyy>4.17e-5</iyy><izz>4.17e-5</izz></inertia></inertial>
         <collision name="c"><geometry><box><size>0.05 0.05 0.05</size></box></geometry></collision>
@@ -124,7 +124,7 @@
     <!-- Fixed RGB-D camera looking at the shelf (pose must match bringup.launch.py TF) -->
     <model name="shelf_camera">
       <static>true</static>
-      <pose>0 -0.40 0.80 0 0.543 0.612</pose>
+      <pose>0.10 -0.40 0.80 0 0.543 0.612</pose>
       <link name="camera_link">
         <visual name="body">
           <geometry><box><size>0.04 0.12 0.04</size></box></geometry>

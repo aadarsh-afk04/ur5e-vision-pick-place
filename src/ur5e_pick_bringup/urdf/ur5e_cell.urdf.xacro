@@ -86,4 +86,64 @@
     tf_prefix="$(arg tf_prefix)"
     transmission_hw_interface="$(arg transmission_hw_interface)"
   />
+
+  <!-- ================= OnRobot RG6 gripper on tool0 ================= -->
+  <!-- Rotated 90 deg about the tool axis so the fingers close horizontally when facing the shelf -->
+  <xacro:include filename="$(find rg6_gripper_description)/urdf/rg6_gripper.urdf.xacro"/>
+  <xacro:rg6_gripper prefix="rg6_" parent="$(arg tf_prefix)tool0">
+    <origin xyz="0 0 0" rpy="0 0 ${pi/2}"/>
+  </xacro:rg6_gripper>
+  <xacro:rg6_gripper_ros2_control prefix="rg6_"/>
+
+  <!-- Grasp stabilisation - one detachable fixed joint per shelf item (attached/detached via gz topics) -->
+  <gazebo>
+    <plugin filename="gz-sim-detachable-joint-system" name="gz::sim::systems::DetachableJoint">
+      <parent_link>wrist_3_link</parent_link>
+      <child_model>red_box</child_model>
+      <child_link>link</child_link>
+      <attach_topic>/grasp/red_box/attach</attach_topic>
+      <detach_topic>/grasp/red_box/detach</detach_topic>
+      <output_topic>/grasp/red_box/state</output_topic>
+    </plugin>
+  </gazebo>
+  <gazebo>
+    <plugin filename="gz-sim-detachable-joint-system" name="gz::sim::systems::DetachableJoint">
+      <parent_link>wrist_3_link</parent_link>
+      <child_model>green_can</child_model>
+      <child_link>link</child_link>
+      <attach_topic>/grasp/green_can/attach</attach_topic>
+      <detach_topic>/grasp/green_can/detach</detach_topic>
+      <output_topic>/grasp/green_can/state</output_topic>
+    </plugin>
+  </gazebo>
+  <gazebo>
+    <plugin filename="gz-sim-detachable-joint-system" name="gz::sim::systems::DetachableJoint">
+      <parent_link>wrist_3_link</parent_link>
+      <child_model>blue_box</child_model>
+      <child_link>link</child_link>
+      <attach_topic>/grasp/blue_box/attach</attach_topic>
+      <detach_topic>/grasp/blue_box/detach</detach_topic>
+      <output_topic>/grasp/blue_box/state</output_topic>
+    </plugin>
+  </gazebo>
+  <gazebo>
+    <plugin filename="gz-sim-detachable-joint-system" name="gz::sim::systems::DetachableJoint">
+      <parent_link>wrist_3_link</parent_link>
+      <child_model>yellow_can</child_model>
+      <child_link>link</child_link>
+      <attach_topic>/grasp/yellow_can/attach</attach_topic>
+      <detach_topic>/grasp/yellow_can/detach</detach_topic>
+      <output_topic>/grasp/yellow_can/state</output_topic>
+    </plugin>
+  </gazebo>
+  <gazebo>
+    <plugin filename="gz-sim-detachable-joint-system" name="gz::sim::systems::DetachableJoint">
+      <parent_link>wrist_3_link</parent_link>
+      <child_model>orange_box</child_model>
+      <child_link>link</child_link>
+      <attach_topic>/grasp/orange_box/attach</attach_topic>
+      <detach_topic>/grasp/orange_box/detach</detach_topic>
+      <output_topic>/grasp/orange_box/state</output_topic>
+    </plugin>
+  </gazebo>
 </robot>

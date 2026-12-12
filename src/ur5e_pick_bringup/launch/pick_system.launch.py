@@ -11,7 +11,7 @@ def generate_launch_description():
     config = PathJoinSubstitution([FindPackageShare('ur5e_pick_bringup'), 'config', 'orchestrator.yaml'])
     use_gripper = ParameterValue(LaunchConfiguration('use_gripper'), value_type=bool)
     return LaunchDescription([
-        DeclareLaunchArgument('use_gripper', default_value='false'),
+        DeclareLaunchArgument('use_gripper', default_value='true'),
         Node(package='ur5e_pick_perception', executable='item_locator', output='screen'),
         Node(package='ur5e_pick_orchestrator', executable='orchestrator', output='screen',
              parameters=[config, {'use_gripper': use_gripper}]),

@@ -19,9 +19,9 @@ WORLD = 'retail_world'
 BOARD_TOPS = [0.11, 0.36, 0.61]
 HALF_HEIGHT = {'red_box': 0.025, 'blue_box': 0.025, 'orange_box': 0.025,
                'green_can': 0.04, 'yellow_can': 0.04}
-DEFAULT_POSES = {'red_box': (0.57, -0.20, 0.635), 'green_can': (0.57, 0.15, 0.650),
-                 'blue_box': (0.57, -0.15, 0.385), 'yellow_can': (0.57, 0.20, 0.400),
-                 'orange_box': (0.57, 0.00, 0.135)}
+DEFAULT_POSES = {'red_box': (0.67, -0.20, 0.635), 'green_can': (0.67, 0.15, 0.650),
+                 'blue_box': (0.67, -0.15, 0.385), 'yellow_can': (0.67, 0.20, 0.400),
+                 'orange_box': (0.67, 0.00, 0.135)}
 Y_SLOTS = [-0.30, -0.15, 0.0, 0.15, 0.30]
 
 
@@ -86,7 +86,7 @@ def main():
     for k in range(samples):
         truth = {}
         for name, (lvl, ys) in zip(vision.ITEM_NAMES, random.sample(slots_all, len(vision.ITEM_NAMES))):
-            x = random.uniform(0.53, 0.62)
+            x = random.uniform(0.63, 0.72)
             y = ys + random.uniform(-0.03, 0.03)
             z = BOARD_TOPS[lvl] + HALF_HEIGHT[name] + 0.003
             set_pose(name, x, y, z, random.uniform(-math.pi, math.pi))
