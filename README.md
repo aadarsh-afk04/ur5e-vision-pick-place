@@ -2,7 +2,7 @@
 
 A ROS 2 Jazzy + Gazebo Harmonic system in which a **UR5e** arm finds items on a retail shelf with an **RGB-D camera and a trained classifier**, plans with **MoveIt 2**, and runs pick-and-place sequences ordered on the **`/order`** topic through a **PyTrees behaviour tree**.
 
-> **Status: preliminary submission.** Phase 1 (simulation + planning) and Phase 2 (camera + perception) are complete and tested. Phase 3a (orchestration) is complete: a 5-item order runs end-to-end with 5/5 items done. Phase 3b (gripper) is not in this version yet. See [Status](#status) and [`docs/REPORT.md`](docs/REPORT.md).
+> **Status: complete.** All three phases work end-to-end: a single `/order` message makes the UR5e locate each item with the RGB-D camera, pick it with the RG6 gripper and place it on the packing table (4/4 items in the final test). See [`docs/REPORT.md`](docs/REPORT.md).
 
 ---
 
@@ -17,7 +17,9 @@ A ROS 2 Jazzy + Gazebo Harmonic system in which a **UR5e** arm finds items on a 
 - [Perception: data collection and training](#perception-data-collection-and-training)
 - [Design decisions](#design-decisions)
 - [Troubleshooting](#troubleshooting)
-- [Roadmap](#roadmap)
+- [Gripper integration](#gripper-integration)
+- [Demo videos](#demo-videos)
+- [Future work](#future-work)
 
 ---
 
@@ -27,8 +29,8 @@ A ROS 2 Jazzy + Gazebo Harmonic system in which a **UR5e** arm finds items on a 
 |---|---|---|
 | **M1** | UR5e in Gazebo (official `ur_simulation_gz`), retail shelf world with 5 items, MoveIt 2 planning, launch files, autonomous goal-reaching node | ✅ Complete |
 | **M2** | Fixed RGB-D camera in Gazebo, ROS bridge, robot-camera TF, auto-labelled dataset, trained classifier, 6D pose service | ✅ Complete (localisation error 0.2–0.8 cm) |
-| **M3a** | `/order` topic → PyTrees behaviour tree → perception + MoveIt pick-and-place waypoints, per-item failure handling, `/order_status` | ✅ Complete (5/5 items in a 5-item order, ~15 s per item) |
-| **M3b** | Gripper in URDF, actuated from ROS 2 | ⏳ Next (the tree already contains Open/Close/Release gripper steps) |
+| **M3a** | `/order` topic → PyTrees behaviour tree → perception + MoveIt pick-and-place waypoints, per-item failure handling, `/order_status` | ✅ Complete |
+| **M3b** | OnRobot RG6 gripper (ported to ROS 2) on `tool0`, `GripperActionController`, grasp stabilised with Gazebo DetachableJoint | ✅ Complete (4/4 items picked and placed) |
 
 ---
 
@@ -40,7 +42,7 @@ A ROS 2 Jazzy + Gazebo Harmonic system in which a **UR5e** arm finds items on a 
                                ▼
 ┌──────────────────────────────────────────────────────────┐
 │ pick_orchestrator (PyTrees behaviour tree)               │
-│  PopNextItem → MoveHome → LocateItem → [ReadyShelf] →    │
+│  PopNextItem → MoveToObserve → LocateItem → ReadyShelf → │
 │  PreGrasp → OpenGripper → Approach → CloseGripper →      │
 │  Retreat → [ReadyTable] → PrePlace → Place → Release →   │
 │  PostPlace → ItemDone   (ItemFailed on any failure)      │
@@ -62,9 +64,9 @@ A ROS 2 Jazzy + Gazebo Harmonic system in which a **UR5e** arm finds items on a 
 
 **World layout (world frame = robot `base_link`):**
 - UR5e at the origin.
-- Shelf centred at x = 0.6 m: 0.3 m deep, 0.8 m wide, boards at z = 0.10 / 0.35 / 0.60 m.
+- Shelf centred at x = 0.7 m: 0.3 m deep, 0.8 m wide, boards at z = 0.10 / 0.35 / 0.60 m.
 - Items: `red_box`, `green_can` (top), `blue_box`, `yellow_can` (middle), `orange_box` (bottom).
-- RGB-D camera at (0, −0.40, 0.80) m, yaw 35°, pitch 31° down, looking at the shelf.
+- RGB-D camera at (0.10, −0.40, 0.80) m, yaw 35°, pitch 31° down, looking at the shelf.
 - Packing table (drop-off) at (−0.1, 0.70) m, top at 0.30 m.
 
 ---
@@ -72,22 +74,75 @@ A ROS 2 Jazzy + Gazebo Harmonic system in which a **UR5e** arm finds items on a 
 ## Repository layout
 
 ```
-src/
-├── ur5e_pick_bringup/        # launch files, Gazebo world, robot xacro, config
-│   ├── launch/bringup.launch.py       # Gazebo + UR5e + controllers + MoveIt + RViz + camera bridge + camera TF
-│   ├── launch/pick_system.launch.py   # perception node + orchestrator
-│   ├── worlds/retail_shelf.sdf        # shelf, items, camera, packing table
-│   ├── urdf/ur5e_cell.urdf.xacro      # robot description (gripper goes here)
-│   └── config/orchestrator.yaml       # orchestrator parameters / waypoints
-├── ur5e_pick_interfaces/     # Order.msg, LocateItem.srv
-├── ur5e_pick_motion/         # MoveIt 2 client, planning scene, demos, goto_pose tool
-├── ur5e_pick_perception/     # vision library, dataset collector, trainer, item_locator node
-│   ├── dataset/features.csv           # auto-labelled training data
-│   └── models/                        # item_classifier.joblib, training_report.txt
-└── ur5e_pick_orchestrator/   # PyTrees behaviours + orchestrator node
-docs/REPORT.md                # what was done and how
+ur5e_ws/
+├── src/
+│   ├── rg6_gripper_description/  # OnRobot RG6 gripper ported to ROS 2 / Gazebo Harmonic (MIT)
+│   │   ├── LICENSE
+│   │   ├── README.md
+│   │   ├── meshes/  # 8 STL meshes
+│   │   └── urdf/
+│   │       └── rg6_gripper.urdf.xacro  # gripper macro + ros2_control macro (1 actuated joint, 5 mimic joints)
+│   ├── ur5e_pick_bringup/  # launch files, Gazebo world, robot description, config
+│   │   ├── config/
+│   │   │   ├── orchestrator.yaml  # orchestrator parameters (TCP, distances, gripper angles, ready waypoints)
+│   │   │   └── ur_rg6_controllers.yaml  # UR controllers + gripper_controller (GripperActionController)
+│   │   ├── launch/
+│   │   │   ├── bringup.launch.py  # Gazebo + UR5e + RG6 + controllers + MoveIt + RViz + camera bridge/TF + item release
+│   │   │   └── pick_system.launch.py  # perception node + behaviour-tree orchestrator
+│   │   ├── src/
+│   │   ├── urdf/
+│   │   │   └── ur5e_cell.urdf.xacro  # UR5e + RG6 on tool0 + gripper ros2_control + 5 DetachableJoints
+│   │   └── worlds/
+│   │       └── retail_shelf.sdf  # shelf, 5 items, RGB-D camera, packing table
+│   ├── ur5e_pick_interfaces/  # custom ROS interfaces
+│   │   ├── msg/
+│   │   │   └── Order.msg  # /order: string[] items
+│   │   └── srv/
+│   │       └── LocateItem.srv  # item name -> 6D PoseStamped in world
+│   ├── ur5e_pick_motion/  # MoveIt 2 client, planning scene, demos, tools
+│   │   └── ur5e_pick_motion/
+│   │       ├── goto_pose.py  # move tool0 to a pose, print/save joint angles
+│   │       ├── gripper_cmd.py  # send one GripperCommand (calibration/test)
+│   │       ├── moveit_client.py  # MoveGroup action wrapper (joint/pose goals, Pilz/OMPL selection)
+│   │       ├── phase1_demo.py  # Phase 1: autonomous goals in front of every item
+│   │       ├── phase2_demo.py  # Phase 2: camera-located items -> pre-grasp poses
+│   │       ├── release_items.py  # detach all items from the gripper at start-up
+│   │       └── scene_setup.py  # collision objects (shelf, floor, camera, table) + gripper ACM
+│   ├── ur5e_pick_orchestrator/  # PyTrees behaviour-tree orchestrator
+│   │   └── ur5e_pick_orchestrator/
+│   │       ├── behaviours.py  # non-blocking behaviours (MoveArm, LocateItem, Gripper, GraspLink, ...)
+│   │       └── orchestrator.py  # /order -> behaviour tree -> perception + MoveIt + gripper
+│   └── ur5e_pick_perception/  # RGB-D perception
+│       ├── dataset/
+│       │   └── features.csv  # auto-labelled training data
+│       ├── models/
+│       │   ├── item_classifier.joblib  # trained model
+│       │   └── training_report.txt  # precision/recall, confusion matrix
+│       └── ur5e_pick_perception/
+│           ├── camera_io.py  # synchronised RGB + depth + camera_info listener
+│           ├── collect_dataset.py  # auto-labelled dataset generation in Gazebo
+│           ├── item_locator.py  # /locate_item service + /perception/debug_image
+│           ├── train_classifier.py  # RandomForest training + report
+│           └── vision.py  # segmentation, features, deprojection, transforms
+├── docs/  # report and demo videos
+│   ├── REPORT.md  # what was done and how
+│   └── media/  # demo videos
+│       ├── phase1_demo.webm
+│       ├── phase2_demo.webm
+│       ├── phase3a_orchestration_demo.webm
+│       └── phase3b_gripper_pick_place.webm
+├── tools/  # helper scripts (cleanup, integration, docs)
+│   ├── apply_gripper_update.py  # mount RG6, generate gripper controllers
+│   ├── apply_layout_update.py  # shelf/camera layout + waypoints
+│   ├── check_and_fix.py  # verify/repair all integration fixes
+│   ├── cleanup.sh  # stop leftover simulation processes safely
+│   ├── finalize_docs.py  # documentation generator
+│   └── readme_final.py
+├── LICENSE  # Apache-2.0 (rg6_gripper_description: MIT)
+└── README.md
 ```
 
+Each package keeps its standard ROS 2 files (`package.xml`, `CMakeLists.txt` or `setup.py`) - omitted above for brevity.
 ---
 
 ## ROS interfaces
@@ -116,7 +171,7 @@ Valid item names: `red_box`, `green_can`, `blue_box`, `yellow_can`, `orange_box`
 # ROS 2 Jazzy desktop + tools assumed installed (docs.ros.org)
 sudo apt install -y ros-jazzy-ur ros-jazzy-ur-simulation-gz ros-jazzy-moveit \
   ros-jazzy-ros-gz ros-jazzy-gz-ros2-control ros-jazzy-ros2controlcli \
-  ros-jazzy-ros2-control ros-jazzy-ros2-controllers ros-jazzy-py-trees-ros \
+  ros-jazzy-ros2-control ros-jazzy-ros2-controllers ros-jazzy-gripper-controllers ros-jazzy-py-trees-ros \
   ros-jazzy-cv-bridge ros-jazzy-rqt-image-view \
   python3-opencv python3-sklearn python3-joblib python3-colcon-common-extensions
 ```
@@ -144,45 +199,40 @@ source install/setup.bash                # or setup.zsh
 
 ## Running
 
-Clean up leftovers from earlier runs first (stale processes can block the controller spawners):
-```bash
-pkill -9 -f spawner; pkill -9 -f "gz sim"; pkill -9 -f ruby; pkill -9 -f move_group; \
-pkill -9 -f rviz2; pkill -9 -f robot_state_publisher; rm -f /tmp/ros2-control-controller-spawner.lock
-```
+Three terminals. In each: `cd ~/ur5e_ws && source install/setup.bash` (or `setup.zsh`).
 
-**Terminal 1: simulation, MoveIt, RViz, camera**
+**Terminal 1: simulation, MoveIt, RViz, camera, gripper**
 ```bash
+./tools/cleanup.sh                                       # stop leftovers from earlier runs (never kills terminals)
 ros2 launch ur5e_pick_bringup bringup.launch.py          # gazebo_gui:=false for headless
-ros2 control list_controllers                            # (another terminal) both controllers should be active
 ```
+Wait for `All items released - ready.` (about 35 s; the items are briefly fixed to the gripper at spawn).
 
-**Phase 1 demo:** autonomous planning to goals in front of every item (ground-truth poses)
+**Terminal 2: perception + behaviour-tree orchestrator**
 ```bash
-ros2 run ur5e_pick_motion phase1_demo
+ros2 control list_controllers      # joint_state_broadcaster, scaled_joint_trajectory_controller, gripper_controller: active
+ros2 launch ur5e_pick_bringup pick_system.launch.py
 ```
+Wait for `Orchestrator ready (gripper: ON, tcp_offset 0.26 m, ready waypoints: yes)`.
 
-**Phase 2 demo:** camera-based localisation, then motion to camera-derived pre-grasp poses
+**Terminal 3: place an order**
 ```bash
-ros2 run ur5e_pick_perception item_locator              # Terminal 2
-ros2 run ur5e_pick_motion phase2_demo                   # Terminal 3; prints error vs ground truth
+ros2 topic echo /order_status std_msgs/msg/String &
+ros2 topic pub --once /order ur5e_pick_interfaces/msg/Order "{items: ['red_box', 'green_can', 'blue_box', 'yellow_can']}"
+```
+Each item: observe → locate (camera) → ready_shelf → pre-grasp → open → approach → close + attach → retreat →
+ready_table → pre-place → place → detach + open → post-place. The orchestrator prints the live behaviour tree.
+
+**Other entry points**
+```bash
+ros2 run ur5e_pick_motion gripper_cmd -0.5        # open   (positive closes, e.g. 0.5)
+ros2 run ur5e_pick_motion phase1_demo             # Phase 1 demo (ground-truth goals)
+ros2 run ur5e_pick_perception item_locator        # perception service alone
+ros2 run ur5e_pick_motion phase2_demo             # Phase 2 demo (camera-derived goals, prints error vs ground truth)
 ros2 service call /locate_item ur5e_pick_interfaces/srv/LocateItem "{item_name: 'red_box'}"
 ros2 run rqt_image_view rqt_image_view /perception/debug_image
+ros2 run ur5e_pick_motion goto_pose 0.30 0.0 0.45 shelf   # move tool0, print joint angles
 ```
-
-**Phase 3: order-driven pick-and-place**
-```bash
-ros2 launch ur5e_pick_bringup pick_system.launch.py     # Terminal 2: item_locator + orchestrator
-ros2 topic echo /order_status                           # Terminal 3
-ros2 topic pub --once /order ur5e_pick_interfaces/msg/Order "{items: ['red_box', 'blue_box', 'orange_box']}"
-```
-The orchestrator prints the behaviour tree with live status after every transition.
-
-**Calibration tool:** move the tool to a pose, print the joint angles, optionally save them as a waypoint
-```bash
-ros2 run ur5e_pick_motion goto_pose 0.36 0.0 0.45 shelf ready_shelf
-ros2 run ur5e_pick_motion goto_pose -0.10 0.42 0.42 table ready_table
-```
-
 ---
 
 ## Perception: data collection and training
@@ -223,20 +273,46 @@ ros2 run ur5e_pick_motion goto_pose -0.10 0.42 0.42 table ready_table
 
 ---
 
-## Roadmap
-1. Gripper: a parallel-jaw gripper added to `ur5e_cell.urdf.xacro`, actuated through a ROS 2 `GripperCommand` controller; a Gazebo detachable joint as a grasp-stability fallback. Then set `tcp_offset` to the real gripper length and `use_gripper:=true`.
-2. Finish reliability tuning of the orchestrator (ready waypoints, retries).
-3. Final demo video and final report.
+## Gripper integration
+- **Model:** OnRobot RG6 from [Zhengxuez/rg6_gripper_description](https://github.com/Zhengxuez/rg6_gripper_description) (MIT),
+  ported to ROS 2 Jazzy / Gazebo Harmonic in `src/rg6_gripper_description`: ament package, prefixed links,
+  unique `*_joint` names (Gazebo requires unique names), corrected inner-link inertia, xacro macro + ros2_control block.
+- **Mounting:** on `tool0`, rotated 90° about the tool axis so the fingers close horizontally when facing the shelf; TCP 0.26 m from the flange.
+- **Actuation from ROS 2:** one position-controlled joint (`rg6_l_out_joint`, positive = close); the other five finger joints
+  follow through URDF `<mimic>` tags (gz_ros2_control). `position_controllers/GripperActionController` exposes
+  `control_msgs/action/GripperCommand` on `/gripper_controller/gripper_cmd`.
+- **Grasp stabilisation:** physics-only grasps tend to slip in simulation, so when the fingers close the item is also
+  fixed to the wrist with a Gazebo `DetachableJoint` (one per item, `/grasp/<item>/attach|detach`), and released before the fingers open.
+- **MoveIt:** the gripper is part of the robot model, so plans keep the gripper clear of the shelf; allowed-collision entries
+  are added for the gripper's own adjacent links.
+- **Layout:** with the gripper's 0.26 m reach the shelf, items and camera were moved 0.10 m further from the robot
+  (shelf centre x = 0.70 m) so every item can be pulled fully out of the shelf.
+
+Quick test (simulation running):
+```bash
+ros2 run ur5e_pick_motion gripper_cmd -0.5   # open
+ros2 run ur5e_pick_motion gripper_cmd 0.5    # close
+```
 
 ---
 
-## Demo videos (preliminary)
+## Demo videos
 | File | Shows |
 |---|---|
-| [`docs/media/phase1_demo.webm`](docs/media/phase1_demo.webm) | Phase 1: UR5e autonomously plans and moves to a pre-grasp pose in front of each of the 5 shelf items (MoveIt 2, shelf as collision obstacle) |
-| [`docs/media/phase2_demo.webm`](docs/media/phase2_demo.webm) | Phase 2: the RGB-D camera locates each item (trained classifier + depth + TF) and the arm moves to camera-derived pre-grasp poses |
+| [`docs/media/phase1_demo.webm`](docs/media/phase1_demo.webm) | **Phase 1:** UR5e autonomously plans and moves to a pre-grasp pose in front of each shelf item (MoveIt 2, shelf as a collision obstacle) |
+| [`docs/media/phase2_demo.webm`](docs/media/phase2_demo.webm) | **Phase 2:** the RGB-D camera locates each item (trained classifier + depth + TF) and the arm moves to camera-derived pre-grasp poses |
+| [`docs/media/phase3a_orchestration_demo.webm`](docs/media/phase3a_orchestration_demo.webm) | **Phase 3a:** an order on `/order` runs the PyTrees behaviour tree through the full pick-and-place waypoint sequence (before the gripper) |
+| [`docs/media/phase3b_gripper_pick_place.webm`](docs/media/phase3b_gripper_pick_place.webm) | **Phase 3b (final):** RG6 gripper picks red_box, green_can, blue_box, yellow_can from the shelf and places them on the packing table, all driven by one `/order` message |
+
+---
+
+## Future work
+- `orange_box` on the bottom shelf needs a nearly fully folded elbow to be pulled out with the 0.26 m gripper; a lower
+  robot mount (pedestal) or a top-down grasp would make the bottom level as reliable as the others.
+- Physics-only grasping (friction tuning) instead of the DetachableJoint stabilisation.
+- Attach the held item to the MoveIt planning scene while carrying it.
 
 ---
 
 ## Repository
-Source and full commit history: https://github.com/aadarsh-afk04/ur5e-vision-pick-place
+Source code and full commit history: **https://github.com/aadarsh-afk04/ur5e-vision-pick-place**
