@@ -144,6 +144,10 @@ Each motion tries Pilz PTP/LIN first and falls back to OMPL.
 | Launch failed: "Unable to parse robot_description as yaml" | `": "` inside URDF comments | Comments reworded |
 | Fingertips hitting a shelf board between levels | Ready / pre-grasp poses left the fingers inside the shelf | Pre-grasp 0.16 m, new ready waypoints with the fingers outside |
 | Arm could not plan home from the shelf pose | Straight-up home far from the work poses | `ready_table` used as the camera observe pose |
+| Robot not spawned after adding the gripper | Link/joint name collisions in the original RG6 URDF, invalid inertia | Joints renamed `*_joint`, inertia corrected |
+| Launch failed: "Unable to parse robot_description as yaml" | `": "` inside URDF comments | Comments reworded |
+| Fingertips hitting a shelf board between levels | Ready / pre-grasp poses left the fingers inside the shelf | Pre-grasp 0.16 m, new ready waypoints with the fingers outside |
+| Arm could not plan home from the shelf pose | Straight-up home far from the work poses | `ready_table` used as the camera observe pose |
 
 ---
 
