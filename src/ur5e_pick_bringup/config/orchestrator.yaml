@@ -1,7 +1,7 @@
 pick_orchestrator:
   ros__parameters:
     tcp_offset: 0.26          # tool0 -> RG6 fingertip grasp point along the approach axis (m)
-    pregrasp_distance: 0.06   # extra stand-off before the approach (m)
+    pregrasp_distance: 0.16   # fingertips stop in front of the shelf; approach/retreat are straight lines
     retreat_distance: 0.16    # pull-out distance after grasping (item clears the shelf)
     grasp_z_offset: 0.005     # grasp slightly above the item centre (m)
     place_clearance: 0.015    # release height above the table surface (m)
@@ -11,5 +11,5 @@ pick_orchestrator:
     gripper_closed: 0.25      # rg6_l_out angle (rad) when holding an item; calibrate with gripper_test
     # Joint-space waypoints (shoulder_pan, shoulder_lift, elbow, wrist_1, wrist_2, wrist_3).
     # Captured with: ros2 run ur5e_pick_motion goto_pose X Y Z shelf|table ready_shelf|ready_table
-    ready_shelf: [-0.588, -2.029, 1.886, 0.144, 0.983, -1.571]
-    ready_table: [0.983, -2.029, 1.886, 0.144, 0.983, -1.571]
+    ready_shelf: [-0.981, -2.302, 1.989, 0.313, 0.59, -1.571]
+    ready_table: [0.59, -2.302, 1.989, 0.313, 0.59, -1.571]

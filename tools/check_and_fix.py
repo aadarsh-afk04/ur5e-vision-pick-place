@@ -105,8 +105,8 @@ check('Orchestrator: gripper attach/detach steps present', O,
 
 # ---------------- orchestrator config ----------------
 OC = 'ur5e_pick_bringup/config/orchestrator.yaml'
-RS = '[-0.588, -2.029, 1.886, 0.144, 0.983, -1.571]'
-RT = '[0.983, -2.029, 1.886, 0.144, 0.983, -1.571]'
+RS = '[-0.981, -2.302, 1.989, 0.313, 0.59, -1.571]'
+RT = '[0.59, -2.302, 1.989, 0.313, 0.59, -1.571]'
 check('Config: tcp 0.26, gripper ON, ready waypoints', OC,
       lambda s: 'tcp_offset: 0.26' in s and 'use_gripper: true' in s
       and f'ready_shelf: {RS}' in s and f'ready_table: {RT}' in s,
