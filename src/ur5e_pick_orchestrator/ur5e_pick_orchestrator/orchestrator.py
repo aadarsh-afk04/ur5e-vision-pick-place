@@ -28,11 +28,15 @@ class Orchestrator(Node):
     def __init__(self):
         super().__init__('pick_orchestrator')
         self.tcp = self.declare_parameter('tcp_offset', 0.15).value          # tool0 -> grasp point (m)
-        self.pre = self.declare_parameter('pregrasp_distance', 0.10).value
+        self.pre = self.declare_parameter('pregrasp_distance', 0.06).value
         use_gripper = self.declare_parameter('use_gripper', False).value
         gripper_action = self.declare_parameter('gripper_action', '/gripper_controller/gripper_cmd').value
         self.grip_open = self.declare_parameter('gripper_open', 0.0).value
         self.grip_closed = self.declare_parameter('gripper_closed', 0.8).value
+        rs = list(self.declare_parameter('ready_shelf', [0.0]).value)
+        rt = list(self.declare_parameter('ready_table', [0.0]).value)
+        self.ready_shelf = rs if len(rs) == 6 else None
+        self.ready_table = rt if len(rt) == 6 else None
 
         self.ctx = OrderContext()
         self.arm = MoveItClient(self)
@@ -64,6 +68,12 @@ class Orchestrator(Node):
     def g_home(self, **kw):
         return self.arm.joint_goal(HOME, **kw)
 
+    def g_ready_shelf(self, **kw):
+        return self.arm.joint_goal(self.ready_shelf, **kw) if self.ready_shelf else None
+
+    def g_ready_table(self, **kw):
+        return self.arm.joint_goal(self.ready_table, **kw) if self.ready_table else None
+
     def g_pregrasp(self, **kw):
         x, y, z = self._item()
         return self.arm.pose_goal((x - self.tcp - self.pre, y, z), FACE_SHELF, **kw)
@@ -94,11 +104,13 @@ class Orchestrator(Node):
         pick_and_place = py_trees.composites.Sequence('PickAndPlace', memory=True, children=[
             MoveArm('MoveHome', n, a, self.g_home),
             LocateItemBT(c, n, self.locate_cli),
+            MoveArm('ReadyShelf', n, a, self.g_ready_shelf),
             MoveArm('PreGrasp', n, a, self.g_pregrasp),
             GripperBT('OpenGripper', n, self.gripper_cli, self.grip_open),
             MoveArm('Approach', n, a, self.g_approach, LIN_FIRST),
             GripperBT('CloseGripper', n, self.gripper_cli, self.grip_closed),
             MoveArm('Retreat', n, a, self.g_retreat, LIN_FIRST),
+            MoveArm('ReadyTable', n, a, self.g_ready_table),
             MoveArm('PrePlace', n, a, self.g_preplace),
             MoveArm('Place', n, a, self.g_place, LIN_FIRST),
             GripperBT('Release', n, self.gripper_cli, self.grip_open),

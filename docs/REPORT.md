@@ -59,7 +59,7 @@ All five items were then reached with **pre-grasp poses computed only from the c
 
 ---
 
-## 4. Phase 3a: Order-driven orchestration (implemented, tuning)
+## 4. Phase 3a: Order-driven orchestration (complete)
 
 - **Interface:** `ur5e_pick_interfaces/msg/Order` (`string[] items`) on `/order`. Progress is published on `/order_status`.
 - **Framework:** **PyTrees** behaviour tree, ticked at 10 Hz. Every leaf is non-blocking (asynchronous MoveIt action, perception service, gripper action):
@@ -73,6 +73,11 @@ All five items were then reached with **pre-grasp poses computed only from the c
 In the first end-to-end runs the full sequence completed for some items, but other items failed at random from run to run. The logs showed OMPL "Unable to solve the planning problem" (error 99999) on the large re-orientation moves. Measures taken:
 1. **Planner fallback chain per move:** Pilz PTP (deterministic, joint-interpolated) or Pilz LIN (straight-line, for approach/retreat/place), then OMPL with a 10 s limit, then OMPL again.
 2. Logs then showed Pilz failing with −31 (no IK solution) and −2 (joint-interpolated path in collision) when starting from very different arm configurations. Fix: **joint-space waypoints** `ReadyShelf` and `ReadyTable`, recorded with the `goto_pose` tool and stored in `config/orchestrator.yaml`. Each Cartesian move now starts from a nearby configuration, which keeps inverse kinematics well conditioned. The pre-grasp stand-off was also reduced from 10 cm to 6 cm, matching the poses verified in Phase 2.
+
+---
+
+### Result
+With the fallback chain and the ready waypoints (`ready_shelf` = `ready_table` rotated by -90 deg about the base axis, so moving between them is a pure base rotation), a 5-item order (`red_box, blue_box, orange_box, green_can, yellow_can`) completed **5/5 items, 0 failures**, at about 15 s per item. The only retry left is `ReadyShelf` from home (Pilz's joint-space path is blocked, and OMPL succeeds on the first fallback).
 
 ---
 

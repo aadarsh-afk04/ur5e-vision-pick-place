@@ -2,7 +2,7 @@
 
 A ROS 2 Jazzy + Gazebo Harmonic system in which a **UR5e** arm finds items on a retail shelf with an **RGB-D camera and a trained classifier**, plans with **MoveIt 2**, and runs pick-and-place sequences ordered on the **`/order`** topic through a **PyTrees behaviour tree**.
 
-> **Status: preliminary submission.** Phase 1 (simulation + planning) and Phase 2 (camera + perception) are complete and tested. Phase 3a (orchestration) is implemented and working end-to-end, and its motion reliability is still being tuned. Phase 3b (gripper) is not in this version yet. See [Status](#status) and [`docs/REPORT.md`](docs/REPORT.md).
+> **Status: preliminary submission.** Phase 1 (simulation + planning) and Phase 2 (camera + perception) are complete and tested. Phase 3a (orchestration) is complete: a 5-item order runs end-to-end with 5/5 items done. Phase 3b (gripper) is not in this version yet. See [Status](#status) and [`docs/REPORT.md`](docs/REPORT.md).
 
 ---
 
@@ -27,7 +27,7 @@ A ROS 2 Jazzy + Gazebo Harmonic system in which a **UR5e** arm finds items on a 
 |---|---|---|
 | **M1** | UR5e in Gazebo (official `ur_simulation_gz`), retail shelf world with 5 items, MoveIt 2 planning, launch files, autonomous goal-reaching node | ✅ Complete |
 | **M2** | Fixed RGB-D camera in Gazebo, ROS bridge, robot-camera TF, auto-labelled dataset, trained classifier, 6D pose service | ✅ Complete (localisation error 0.2–0.8 cm) |
-| **M3a** | `/order` topic → PyTrees behaviour tree → perception + MoveIt pick-and-place waypoints, per-item failure handling, `/order_status` | 🟡 Implemented; reliability tuning in progress |
+| **M3a** | `/order` topic → PyTrees behaviour tree → perception + MoveIt pick-and-place waypoints, per-item failure handling, `/order_status` | ✅ Complete (5/5 items in a 5-item order, ~15 s per item) |
 | **M3b** | Gripper in URDF, actuated from ROS 2 | ⏳ Next (the tree already contains Open/Close/Release gripper steps) |
 
 ---

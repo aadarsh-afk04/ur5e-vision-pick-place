@@ -94,6 +94,10 @@ class MoveArm(py_trees.behaviour.Behaviour):
             self.invalid = True
             return
         self.invalid = False
+        self.skip = goal is None
+        if self.skip:
+            self.node.get_logger().info(f'{self.name}: not configured - skipped')
+            return
         label = pipeline + (f'/{planner}' if planner else '')
         self.node.get_logger().info(
             f'{self.name}: planning + executing [attempt {self.attempt + 1}/{len(self.strategies)}: {label}]')
@@ -111,6 +115,8 @@ class MoveArm(py_trees.behaviour.Behaviour):
     def update(self):
         if self.invalid:
             return Status.FAILURE
+        if getattr(self, 'skip', False):
+            return Status.SUCCESS
         if self.result_future is None:
             if not self.send_future.done():
                 return Status.RUNNING
